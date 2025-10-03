@@ -67,6 +67,160 @@ After analyzing the entire project again, we realized that the code has some goo
 
 # Dependency inversion.
 
+The dependency inversion principle was implemented in the news verification functionality. Since this view has several direct dependencies, a services folder was created in the verification app, where all the code for this was implemented.
+
+The original implementation had several design issues:
+
+#### Direct Dependencies
+- OpenAI client directly in the view
+- BeautifulSoup for web scraping
+- Django model for storage
+
+#### Identified Problems
+- High coupling between components
+- Difficulty performing unit tests
+- Difficulty changing implementations
+- Violation of the Single Responsibility Principle
+
+## New Architecture
+
+### 2.1 Defined Interfaces
+
+```python
+class NewsExtractor(ABC):
+    @abstractmethod
+    def extract_content(self, source: str) -> Tuple[str, str, str, str]:
+        “”"
+        Extract content from a news source
+        Returns: (article_text, title, author, date)
+        “”"
+        pass
+
+class AIAnalyzer(ABC):
+    @abstractmethod
+    def analyze_news(self, title: str, author: str, date: str, text: str, language: str) -> Tuple[str, int]:
+        “”"
+        Analyze news content and return credibility assessment
+        Returns: (explanation, score)
+        “”"
+        pass
+
+class NewsStorage(ABC):
+    @abstractmethod
+    def store_analysis(self, user_id: int, title: str, author: str, date: str, 
+                      url: Optional[str], text: str, score: int, explanation: str) -> None:
+        “”“Store the results of a news analysis”“”
+        pass
+```
+
+
+### 2.2 Specific implementations
+
+#### WebNewsExtractor
+```python
+class WebNewsExtractor(NewsExtractor):
+    def extract_content(self, url: str) -> Tuple[str, str, str, str]:
+        # Implementación para extracción web usando BeautifulSoup
+```
+
+#### OpenAIAnalyzer
+```python
+class OpenAIAnalyzer(AIAnalyzer):
+    def analyze_news(self, title: str, author: str, date: str, text: str, language: str) -> Tuple[str, int]:
+        # Implementación usando OpenAI
+```
+
+#### DjangoNewsStorage
+```python
+class DjangoNewsStorage(NewsStorage):
+    def store_analysis(self, user_id: int, title: str, author: str, date: str, ...):
+        # Implementación usando Django ORM
+```
+
+### 2.3 Coordinator Class
+
+```python
+class NewsVerifier:
+    def __init__(self, extractor, analyzer, storage):
+        self.extractor = extractor
+        self.analyzer = analyzer
+        self.storage = storage
+
+    def verify_from_url(self, url: str, user_id: int, language: str):
+        # Coordina el proceso de verificación
+```
+
+
+## Benefits
+
+### 1. Decoupling
+- Interchangeable implementations
+- Ease of adding new implementations
+- Independence between layers
+
+### 2. Testability
+- Ease of creating mocks
+- Independent unit tests
+- Improved code coverage
+
+### 3. Maintainability
+- Clear separation of responsibilities
+- Modular and organized code
+- Ease of debugging
+
+### 4. Extensibility
+- New content extractors
+- Different AI services
+- Multiple storage methods
+
+## Examples of Extensibility
+
+### New Extractor for PDFs
+```python
+class PDFNewsExtractor(NewsExtractor):
+    def extract_content(self, source: str) -> Tuple[str, str, str, str]:
+        # Specific implementation for PDFs
+        pdf = PDFReader(source)
+        text = pdf.extract_text()
+        return text, pdf.title, pdf.author, pdf.date
+```
+
+### Alternative AI Service
+```python
+class AzureAIAnalyzer(AIAnalyzer):
+    def analyze_news(self, title: str, author: str, date: str, text: str, language: str) -> Tuple[str, int]:
+        # Implementation using Azure AI
+        azure_client = AzureAI()
+        result = azure_client.analyze_content(text)
+        return result.explanation, result.confidence_score
+```
+
+
+
+## View use
+
+```python
+# Crear instancias de los servicios
+news_verifier = NewsVerifier(
+    extractor=WebNewsExtractor(),
+    analyzer=OpenAIAnalyzer(),
+    storage=DjangoNewsStorage())
+
+
+@login_required
+def show_result(request):
+    try:
+        if url := request.session.get(“url”):
+            result_data = news_verifier.verify_from_url(url, request.user.id, request.LANGUAGE_CODE)
+        elif text := request.session.get(“text”):
+            result_data = news_verifier.verify_from_text(text, request.user.id, request. LANGUAGE_CODE)
+        else:
+            return redirect(“verification:verify_link”)
+
+        return render(request, “ai_result.html”, result_data)
+    except Exception as e:
+        return render(request, “ai_result.html”, {“error”: str(e)})
+```
 
 
 # Application of Python design patterns.
