@@ -225,6 +225,49 @@ def show_result(request):
 
 # Application of Python design patterns.
 
+Improvements were implemented in the **accounts** app, which handles login and signup, applying design patterns to make the code cleaner, more scalable, and easier to maintain.  
 
+---
+
+## Changes made
+
+### 1. **Factory Method** pattern
+- File created: `accounts/factories.py`  
+- The `UserFactory` class was created to centralize user creation.  
+- Previously, the `signup_view` view called `User.objects.create_user` directly.  
+- Now, creation goes through `UserFactory.create_user()`.  
+
+**Benefits:**
+- Decouples user creation logic from views.  
+- Makes it easier to add **roles** or additional validations without touching `views.py`.  
+
+---
+
+### 2. **Facade** pattern
+- File created: `accounts/services/auth_service.py`
+- The `AuthService` class was created, which acts as an authentication **facade**:  
+
+  - `signup(request, username, password1, password2)`  
+  - `signin(request, username, password)`  
+  - `signout(request)`  
+
+- The views (`signup_view`, `login_view`, `logout_view`) now delegate to `AuthService`.  
+
+**Benefits:**
+- Centralizes all authentication logic in a single file.  
+- Cleaner views, focused only on user interaction.  
+- Facilitates maintenance: if authentication changes, only `AuthService` is modified.  
+
+---
+
+### 3. Refactor `views.py`
+- Modified file: `accounts/views.py`
+- The `signup_view`, `login_view`, and `logout_view` functions were simplified to use `AuthService`.
+
+**Benefits:**
+- Views follow the **Single Responsibility** principle.
+- Clearer code with less duplication.
+
+---
 
 # Application of Django design patterns.
